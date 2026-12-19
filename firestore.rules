@@ -1,0 +1,509 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'fidelabt@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStaff() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/staffDirectory/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/staffDirectory/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'category', 'description', 'priceCents', 'station',
+        'dietaryTags', 'imageUrl', 'available', 'featured', 'updatedBy',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'name', 'category', 'description', 'priceCents', 'station',
+        'dietaryTags', 'imageUrl', 'available', 'featured', 'updatedBy',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.category in ['Starters', 'Wood-Fired', 'Beverages', 'Hot Drinks', 'Cellar & Bar', 'Desserts'] &&
+      data.description is string && data.description.size() <= 300 &&
+      data.priceCents is int && data.priceCents >= 0 && data.priceCents <= 1000000 &&
+      data.station in ['Grill', 'Garde Manger', 'Pastry', 'Bar', 'Espresso Bar'] &&
+      data.dietaryTags is list && data.dietaryTags.size() <= 4 &&
+      (data.dietaryTags.size() == 0 || (data.dietaryTags[0] is string && data.dietaryTags[0].size() <= 24)) &&
+      data.imageUrl is string && data.imageUrl.size() <= 300 &&
+      data.available is bool &&
+      data.featured is bool &&
+      data.updatedBy is string && data.updatedBy.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidDiningTable(data) {
+      return data.keys().hasAll([
+        'id', 'label', 'zone', 'seats', 'status', 'serverName',
+        'activeOrderId', 'guestCount', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'label', 'zone', 'seats', 'status', 'serverName',
+        'activeOrderId', 'guestCount', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 20 &&
+      data.zone in ['Main Dining', 'Hearth Counter', 'Patio', 'Private Room'] &&
+      data.seats is int && data.seats >= 1 && data.seats <= 20 &&
+      data.status in ['Available', 'Occupied', 'Reserved', 'Check Requested'] &&
+      data.serverName is string && data.serverName.size() <= 60 &&
+      data.activeOrderId is string && data.activeOrderId.size() <= 64 &&
+      data.guestCount is int && data.guestCount >= 0 && data.guestCount <= 20 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'id', 'orderNumber', 'channel', 'tableId', 'tableLabel', 'guestUid',
+        'guestName', 'status', 'paymentTiming', 'paymentStatus', 'paymentMethod', 'paymentRef',
+        'summaryText', 'station', 'itemCount', 'subtotalCents', 'taxCents',
+        'totalCents', 'notes', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'orderNumber', 'channel', 'tableId', 'tableLabel', 'guestUid',
+        'guestName', 'status', 'paymentTiming', 'paymentStatus', 'paymentMethod', 'paymentRef',
+        'summaryText', 'station', 'itemCount', 'subtotalCents', 'taxCents', 'deliveryFeeCents',
+        'totalCents', 'notes', 'fulfillmentAddress', 'courierService', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 24 &&
+      data.channel in ['Dine-In', 'Take Away', 'Delivery', 'Courier', 'Online Order', 'Pickup', 'Bar Tab'] &&
+      data.tableId is string && data.tableId.size() <= 64 &&
+      data.tableLabel is string && data.tableLabel.size() <= 30 &&
+      isValidUid(data.guestUid) &&
+      data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 80 &&
+      data.status in ['Queued', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled'] &&
+      data.paymentTiming in ['Pre-Payment', 'Post-Payment'] &&
+      data.paymentStatus in ['Pending', 'Paid', 'Refunded'] &&
+      data.paymentMethod in ['Card Online', 'Apple Pay', 'Card Terminal', 'Cash', 'Pay at Counter'] &&
+      data.paymentRef is string && data.paymentRef.size() <= 64 &&
+      data.summaryText is string && data.summaryText.size() >= 1 && data.summaryText.size() <= 400 &&
+      data.station in ['Grill', 'Garde Manger', 'Pastry', 'Bar', 'Espresso Bar', 'Mixed'] &&
+      data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100 &&
+      data.subtotalCents is int && data.subtotalCents >= 0 && data.subtotalCents <= 10000000 &&
+      data.taxCents is int && data.taxCents >= 0 && data.taxCents <= 2000000 &&
+      (!('deliveryFeeCents' in data) || (data.deliveryFeeCents is int && data.deliveryFeeCents >= 0 && data.deliveryFeeCents <= 50000)) &&
+      data.totalCents is int && data.totalCents >= 0 && data.totalCents <= 12000000 &&
+      data.notes is string && data.notes.size() <= 240 &&
+      (!('fulfillmentAddress' in data) || (data.fulfillmentAddress is string && data.fulfillmentAddress.size() <= 180)) &&
+      (!('courierService' in data) || (data.courierService is string && data.courierService.size() <= 60)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidOrderLineItem(data) {
+      return data.keys().hasAll([
+        'id', 'menuItemId', 'name', 'quantity', 'unitPriceCents',
+        'station', 'guestUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'id', 'menuItemId', 'name', 'quantity', 'unitPriceCents',
+        'station', 'guestUid', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.menuItemId) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.quantity is int && data.quantity >= 1 && data.quantity <= 50 &&
+      data.unitPriceCents is int && data.unitPriceCents >= 0 && data.unitPriceCents <= 1000000 &&
+      data.station in ['Grill', 'Garde Manger', 'Pastry', 'Bar', 'Espresso Bar'] &&
+      isValidUid(data.guestUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll([
+        'id', 'guestUid', 'guestName', 'guestEmail', 'guestPhone', 'date',
+        'timeSlot', 'partySize', 'seatingZone', 'notes', 'status',
+        'assignedTableId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'guestUid', 'guestName', 'guestEmail', 'guestPhone', 'date',
+        'timeSlot', 'partySize', 'seatingZone', 'notes', 'status',
+        'assignedTableId', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidUid(data.guestUid) &&
+      data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 80 &&
+      data.guestEmail is string && data.guestEmail.size() <= 120 &&
+      data.guestPhone is string && data.guestPhone.size() <= 32 &&
+      data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.timeSlot is string && data.timeSlot.size() >= 1 && data.timeSlot.size() <= 16 &&
+      data.partySize is int && data.partySize >= 1 && data.partySize <= 20 &&
+      data.seatingZone in ['Main Dining', 'Hearth Counter', 'Patio', 'Private Room'] &&
+      data.notes is string && data.notes.size() <= 240 &&
+      data.status in ['Confirmed', 'Seated', 'Completed', 'Cancelled'] &&
+      data.assignedTableId is string && data.assignedTableId.size() <= 64 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'category', 'unit', 'quantityOnHand', 'parLevel',
+        'unitCostCents', 'supplier', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'name', 'category', 'unit', 'quantityOnHand', 'parLevel',
+        'unitCostCents', 'supplier', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.category in ['Produce', 'Proteins', 'Dairy & Dry', 'Beverage & Cellar', 'Packaging'] &&
+      data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+      (data.quantityOnHand is int || data.quantityOnHand is float) &&
+      data.quantityOnHand >= 0 && data.quantityOnHand <= 100000 &&
+      (data.parLevel is int || data.parLevel is float) &&
+      data.parLevel >= 0 && data.parLevel <= 100000 &&
+      data.unitCostCents is int && data.unitCostCents >= 0 && data.unitCostCents <= 1000000 &&
+      data.supplier is string && data.supplier.size() <= 80 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll([
+        'uid', 'name', 'email', 'role', 'onShift', 'station',
+        'hourlyRateCents', 'active', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid', 'name', 'email', 'role', 'onShift', 'station',
+        'hourlyRateCents', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidUid(data.uid) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.email is string && data.email.size() <= 120 &&
+      data.role in ['Manager', 'Server', 'Line Cook', 'Host', 'Bartender'] &&
+      data.onShift is bool &&
+      data.station is string && data.station.size() <= 40 &&
+      data.hourlyRateCents is int && data.hourlyRateCents >= 0 && data.hourlyRateCents <= 50000 &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidUid(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'email', 'phone', 'tier', 'visitsCount',
+        'totalSpentCents', 'dietaryPreferences', 'notes', 'lastVisitDate',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'name', 'email', 'phone', 'tier', 'visitsCount',
+        'totalSpentCents', 'dietaryPreferences', 'notes', 'lastVisitDate',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.email is string && data.email.size() <= 120 &&
+      data.phone is string && data.phone.size() <= 32 &&
+      data.tier in ['Regular', 'VIP', 'Wine Club'] &&
+      data.visitsCount is int && data.visitsCount >= 0 && data.visitsCount <= 100000 &&
+      data.totalSpentCents is int && data.totalSpentCents >= 0 && data.totalSpentCents <= 100000000 &&
+      data.dietaryPreferences is string && data.dietaryPreferences.size() <= 160 &&
+      data.notes is string && data.notes.size() <= 240 &&
+      data.lastVisitDate is string && data.lastVisitDate.size() == 10 && data.lastVisitDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+        'id', 'title', 'category', 'vendor', 'amountCents', 'date',
+        'notes', 'recordedBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'title', 'category', 'vendor', 'amountCents', 'date',
+        'notes', 'recordedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+      data.category in ['Food & Beverage', 'Labor', 'Utilities', 'Maintenance', 'Supplies'] &&
+      data.vendor is string && data.vendor.size() <= 80 &&
+      data.amountCents is int && data.amountCents >= 0 && data.amountCents <= 100000000 &&
+      data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.notes is string && data.notes.size() <= 240 &&
+      isValidUid(data.recordedBy) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Public Menu Catalog
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isStaff() && isValidId(itemId) && isValidMenuItem(incoming()) &&
+        incoming().id == itemId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(itemId) && isValidMenuItem(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'description', 'priceCents', 'station',
+          'dietaryTags', 'imageUrl', 'available', 'featured', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isStaff() && isValidId(itemId);
+    }
+
+    // 2. Floor Plan Tables (Staff Only)
+    match /diningTables/{tableId} {
+      allow get: if isStaff() && isValidId(tableId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(tableId) && isValidDiningTable(incoming()) &&
+        incoming().id == tableId &&
+        incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(tableId) && isValidDiningTable(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'serverName', 'activeOrderId', 'guestCount', 'updatedAt'
+          ])
+        );
+      allow delete: if isAdmin() && isValidId(tableId);
+    }
+
+    // 3. Orders (POS Tickets & Guest Pickup)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isStaff() || (isSignedIn() && existing().guestUid == request.auth.uid)
+      );
+      allow list: if isStaff() || (isSignedIn() && resource.data.guestUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().id == orderId &&
+        incoming().status == 'Queued' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isStaff() || (
+            incoming().guestUid == request.auth.uid &&
+            incoming().channel in ['Dine-In', 'Take Away', 'Delivery', 'Courier', 'Online Order', 'Pickup'] &&
+            (
+              (incoming().paymentTiming == 'Post-Payment' &&
+               incoming().paymentStatus == 'Pending' &&
+               incoming().paymentMethod in ['Card Terminal', 'Cash', 'Pay at Counter']) ||
+              (incoming().paymentTiming == 'Pre-Payment' &&
+               incoming().paymentStatus == 'Paid' &&
+               incoming().paymentMethod in ['Card Online', 'Apple Pay'])
+            )
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().guestUid == existing().guestUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().status != 'Paid' && existing().status != 'Cancelled' && (
+              // Staff kitchen, fulfillment & cashier payment workflow
+              (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly([
+                'channel', 'status', 'paymentTiming', 'paymentStatus', 'paymentMethod', 'paymentRef',
+                'tableId', 'tableLabel', 'summaryText', 'station', 'itemCount',
+                'subtotalCents', 'taxCents', 'deliveryFeeCents', 'totalCents',
+                'notes', 'fulfillmentAddress', 'courierService', 'updatedAt'
+              ])) ||
+              // Guest can cancel only their own Queued order
+              (existing().guestUid == request.auth.uid &&
+               existing().status == 'Queued' &&
+               incoming().status == 'Cancelled' &&
+               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+
+      // Master Gate Subcollection: Order Line Items
+      match /items/{lineId} {
+        allow get: if isValidId(orderId) && isValidId(lineId) && (
+          isStaff() ||
+          (isSignedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.guestUid == request.auth.uid)
+        );
+        allow list: if isValidId(orderId) && (
+          isStaff() ||
+          (isSignedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.guestUid == request.auth.uid)
+        );
+        allow create: if isVerifiedUser() && isValidId(orderId) && isValidId(lineId) &&
+          isValidOrderLineItem(incoming()) &&
+          incoming().id == lineId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/orders/$(orderId)) && (
+            isStaff() || (
+              incoming().guestUid == request.auth.uid &&
+              get(/databases/$(database)/documents/orders/$(orderId)).data.guestUid == request.auth.uid &&
+              get(/databases/$(database)/documents/orders/$(orderId)).data.status == 'Queued'
+            )
+          );
+        allow update: if false;
+        allow delete: if isStaff() && isValidId(orderId) && isValidId(lineId);
+      }
+    }
+
+    // 4. Reservations (PII Isolated to Staff or Owning Guest)
+    match /reservations/{reservationId} {
+      allow get: if isValidId(reservationId) && (
+        isStaff() || (isSignedIn() && existing().guestUid == request.auth.uid)
+      );
+      allow list: if isStaff() || (isSignedIn() && resource.data.guestUid == request.auth.uid);
+      allow create: if isVerifiedUser() && isValidId(reservationId) && isValidReservation(incoming()) &&
+        incoming().id == reservationId &&
+        incoming().status == 'Confirmed' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isStaff() || incoming().guestUid == request.auth.uid);
+      allow update: if isVerifiedUser() && isValidId(reservationId) && isValidReservation(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().guestUid == existing().guestUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().status != 'Completed' && existing().status != 'Cancelled' && (
+              (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'assignedTableId', 'seatingZone', 'notes', 'updatedAt'
+              ])) ||
+              (existing().guestUid == request.auth.uid &&
+               existing().status == 'Confirmed' &&
+               incoming().status == 'Cancelled' &&
+               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(reservationId);
+    }
+
+    // 5. Inventory Items (Staff Only)
+    match /inventoryItems/{itemId} {
+      allow get: if isStaff() && isValidId(itemId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(itemId) && isValidInventoryItem(incoming()) &&
+        incoming().id == itemId &&
+        incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(itemId) && isValidInventoryItem(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'unit', 'quantityOnHand', 'parLevel',
+          'unitCostCents', 'supplier', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 6. Staff Directory (RBAC + PII + Compensation)
+    match /staffDirectory/{uid} {
+      allow get: if isValidUid(uid) && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidUid(uid) && isValidStaffMember(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidUid(uid) && isValidStaffMember(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'email', 'role', 'onShift', 'station', 'hourlyRateCents', 'active', 'updatedAt'
+          ])) ||
+          (isOwner(uid) && existing().active == true &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['onShift', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidUid(uid);
+    }
+
+    // 7. Admins Registry
+    match /admins/{uid} {
+      allow get: if isValidUid(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidUid(uid) && isValidAdminRecord(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidUid(uid);
+    }
+
+    // 8. Customer CRM Profiles (PII Restricted Strictly to Staff)
+    match /customers/{customerId} {
+      allow get: if isStaff() && isValidId(customerId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(customerId) && isValidCustomer(incoming()) &&
+        incoming().id == customerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isStaff() && isValidId(customerId) && isValidCustomer(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'phone', 'tier', 'visitsCount',
+          'totalSpentCents', 'dietaryPreferences', 'notes', 'lastVisitDate', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    // 9. Operating Expenses & Vendor Ledger (Restricted to Staff / Admin)
+    match /expenses/{expenseId} {
+      allow get: if isStaff() && isValidId(expenseId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(expenseId) && isValidExpense(incoming()) &&
+        incoming().id == expenseId &&
+        incoming().recordedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(expenseId) && isValidExpense(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().recordedBy == existing().recordedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'vendor', 'amountCents', 'date', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(expenseId);
+    }
+  }
+}

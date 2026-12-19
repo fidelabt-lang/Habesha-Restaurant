@@ -1,0 +1,582 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A seasonal food or beverage dish offered on the Vespera restaurant menu and POS catalog.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Starters", "Wood-Fired", "Beverages", "Hot Drinks", "Cellar & Bar", "Desserts"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "priceCents": {
+          "type": "integer"
+        },
+        "station": {
+          "type": "string",
+          "enum": ["Grill", "Garde Manger", "Pastry", "Bar", "Espresso Bar"]
+        },
+        "dietaryTags": {
+          "type": "array",
+          "description": "Up to 4 dietary labels such as Gluten-Free or Vegetarian."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "category", "description", "priceCents", "station", "dietaryTags", "imageUrl", "available", "featured", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "DiningTable": {
+      "title": "DiningTable",
+      "description": "A physical dining table or bar seat tracked in the floor plan.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["Main Dining", "Hearth Counter", "Patio", "Private Room"]
+        },
+        "seats": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Available", "Occupied", "Reserved", "Check Requested"]
+        },
+        "serverName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "activeOrderId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "guestCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "label", "zone", "seats", "status", "serverName", "activeOrderId", "guestCount", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A restaurant POS dine-in check, bar tab, or online pickup order synchronized to the kitchen display.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["Dine-In", "Take Away", "Delivery", "Courier", "Online Order", "Pickup", "Bar Tab"]
+        },
+        "tableId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "tableLabel": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "guestUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Queued", "Preparing", "Ready", "Served", "Paid", "Cancelled"]
+        },
+        "paymentTiming": {
+          "type": "string",
+          "enum": ["Pre-Payment", "Post-Payment"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Pending", "Paid", "Refunded"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Card Online", "Apple Pay", "Card Terminal", "Cash", "Pay at Counter"]
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "summaryText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "station": {
+          "type": "string",
+          "enum": ["Grill", "Garde Manger", "Pastry", "Bar", "Espresso Bar", "Mixed"]
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "subtotalCents": {
+          "type": "integer"
+        },
+        "taxCents": {
+          "type": "integer"
+        },
+        "deliveryFeeCents": {
+          "type": "integer"
+        },
+        "totalCents": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "fulfillmentAddress": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "courierService": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "orderNumber", "channel", "tableId", "tableLabel", "guestUid", "guestName", "status", "paymentTiming", "paymentStatus", "paymentMethod", "paymentRef", "summaryText", "station", "itemCount", "subtotalCents", "taxCents", "totalCents", "notes", "createdAt", "updatedAt"]
+    },
+    "OrderLineItem": {
+      "title": "OrderLineItem",
+      "description": "Individual dish line item belonging to an order subcollection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "menuItemId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "unitPriceCents": {
+          "type": "integer"
+        },
+        "station": {
+          "type": "string",
+          "enum": ["Grill", "Garde Manger", "Pastry", "Bar", "Espresso Bar"]
+        },
+        "guestUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "menuItemId", "name", "quantity", "unitPriceCents", "station", "guestUid", "createdAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "A guest table booking with isolated contact details and dining room seating assignment.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "guestUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "guestEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "guestPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "timeSlot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "partySize": {
+          "type": "integer"
+        },
+        "seatingZone": {
+          "type": "string",
+          "enum": ["Main Dining", "Hearth Counter", "Patio", "Private Room"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed", "Seated", "Completed", "Cancelled"]
+        },
+        "assignedTableId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "guestUid", "guestName", "guestEmail", "guestPhone", "date", "timeSlot", "partySize", "seatingZone", "notes", "status", "assignedTableId", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Pantry, protein, or cellar stock item tracked by kitchen and bar managers.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Produce", "Proteins", "Dairy & Dry", "Beverage & Cellar", "Packaging"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "quantityOnHand": {
+          "type": "number"
+        },
+        "parLevel": {
+          "type": "number"
+        },
+        "unitCostCents": {
+          "type": "integer"
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "category", "unit", "quantityOnHand", "parLevel", "unitCostCents", "supplier", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Staff roster entry with role, shift status, and compensation metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Manager", "Server", "Line Cook", "Host", "Bartender"]
+        },
+        "onShift": {
+          "type": "boolean"
+        },
+        "station": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "hourlyRateCents": {
+          "type": "integer"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "onShift", "station", "hourlyRateCents", "active", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Restaurant CRM guest record containing contact PII, loyalty tier, visits, and dietary notes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["Regular", "VIP", "Wine Club"]
+        },
+        "visitsCount": {
+          "type": "integer"
+        },
+        "totalSpentCents": {
+          "type": "integer"
+        },
+        "dietaryPreferences": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "lastVisitDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "email", "phone", "tier", "visitsCount", "totalSpentCents", "dietaryPreferences", "notes", "lastVisitDate", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Restaurant operating expense, supplier invoice, or vendor payout record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Food & Beverage", "Labor", "Utilities", "Maintenance", "Supplies"]
+        },
+        "vendor": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "amountCents": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "recordedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "category", "vendor", "amountCents", "date", "notes", "recordedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Public restaurant menu catalog editable by authorized staff and admins."
+    },
+    "/diningTables/{tableId}": {
+      "schema": { "$ref": "#/entities/DiningTable" },
+      "description": "Floor plan tables and live occupancy status for staff operations."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "POS checks and online pickup orders visible to staff and the owning guest."
+    },
+    "/orders/{orderId}/items/{lineId}": {
+      "schema": { "$ref": "#/entities/OrderLineItem" },
+      "description": "Itemized dish lines under an order document."
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Guest table reservations containing guest PII restricted to staff or the owning guest."
+    },
+    "/inventoryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Back-of-house inventory stock levels restricted to staff."
+    },
+    "/staffDirectory/{uid}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff roster and RBAC membership directory containing PII and compensation."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role directory."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer CRM profiles containing guest PII restricted strictly to staff."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Operating expenses and supplier payouts restricted strictly to staff."
+    }
+  }
+}

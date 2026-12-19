@@ -1,0 +1,8 @@
+{
+  "name": "Vespera Hospitality",
+  "description": "Restaurant website, online ordering, table reservations, management console, and installable Windows desktop POS platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
